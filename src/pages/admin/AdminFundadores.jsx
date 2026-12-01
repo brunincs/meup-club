@@ -139,8 +139,12 @@ export function AdminFundadores() {
                 </thead>
                 <tbody className="divide-y divide-dusty-rose/10">
                   {fundadores.map((fundador, index) => {
-                    const subscription = fundador.subscriptions?.[0]
-                    const isAtiva = subscription?.status === 'ativa'
+                    const subscription = (fundador.subscriptions || []).find(
+                      (s) => s?.status === 'active' || s?.status === 'ativa'
+                    ) || fundador.subscriptions?.[0]
+                    const isAtiva = (fundador.subscriptions || []).some(
+                      (s) => s?.status === 'active' || s?.status === 'ativa'
+                    )
 
                     return (
                       <motion.tr
