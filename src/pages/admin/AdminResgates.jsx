@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AdminLayout } from '@/components/admin/AdminLayout'
+import { DateFilter, useDateFilter, filterByDate } from '@/components/admin/DateFilter'
 import {
   fetchSolicitacoesResgate,
   aprovarResgateV2,
@@ -166,6 +167,16 @@ export function AdminResgates() {
   const [reversalLoading, setReversalLoading] = useState(false)
   const [markUsedModal, setMarkUsedModal] = useState(null) // { voucher, solicitacao }
   const [markUsedLoading, setMarkUsedLoading] = useState(false)
+  const [periodo, setPeriodo] = useState('tudo') // Filtro de período
+
+  // Datas do filtro
+  const datas = useDateFilter(periodo)
+
+  // Solicitações filtradas por período
+  const solicitacoesFiltradas = useMemo(() => {
+    if (periodo === 'tudo') return solicitacoes
+    return filterByDate(solicitacoes, 'created_at', datas)
+  }, [solicitacoes, periodo, datas])
 
   // Carregar dados
   const loadData = async () => {
@@ -364,6 +375,12 @@ export function AdminResgates() {
           ))}
         </div>
 
+        {/* Filtro de Período */}
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-graphite/50 font-heading">Filtrar por período:</span>
+          <DateFilter periodo={periodo} setPeriodo={setPeriodo} />
+        </div>
+
         {/* Lista de solicitações */}
         <div className="space-y-3">
           {loading ? (
@@ -375,7 +392,7 @@ export function AdminResgates() {
               />
               <p className="text-sm text-graphite/70 font-heading">Carregando...</p>
             </div>
-          ) : solicitacoes.length === 0 ? (
+          ) : solicitacoesFiltradas.length === 0 ? (
             <div className="p-8 text-center rounded-2xl border border-dusty-rose/20 bg-white shadow-sm">
               <div className="w-12 h-12 rounded-full bg-dusty-rose/20 flex items-center justify-center mx-auto mb-3">
                 <span className="text-2xl">★</span>
@@ -383,11 +400,11 @@ export function AdminResgates() {
               <p className="text-sm text-graphite/70 font-heading">
                 {filter === 'pendente'
                   ? 'Nenhum resgate pendente'
-                  : 'Nenhuma solicitação encontrada'}
+                  : periodo !== 'tudo' ? 'Nenhum resgate no período' : 'Nenhuma solicitação encontrada'}
               </p>
             </div>
           ) : (
-            solicitacoes.map((sol, index) => {
+            solicitacoesFiltradas.map((sol, index) => {
               const config = statusConfig[sol.status] || statusConfig.pendente
               const isProcessing = processing === sol.id
 

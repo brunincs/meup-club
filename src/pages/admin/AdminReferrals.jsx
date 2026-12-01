@@ -3,9 +3,10 @@
 // Aprovar/Rejeitar/Reabrir/Reverter indicações
 // ============================================
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AdminLayout, AdminPageHeader } from '@/components/admin/AdminLayout'
+import { DateFilter, useDateFilter, filterByDate } from '@/components/admin/DateFilter'
 import {
   getAllReferrals,
   approveReferral,
@@ -118,6 +119,10 @@ export function AdminReferrals() {
   const [modal, setModal] = useState(null) // { referral, type: 'approve' | 'reject', pointsPreview }
   const [reversalModal, setReversalModal] = useState(null) // { referral, type: 'reabrir' | 'reverter' }
   const [pointsPreviews, setPointsPreviews] = useState({}) // { referrer_id: { plano, pontos } }
+  const [periodo, setPeriodo] = useState('tudo') // Filtro de período
+
+  // Datas do filtro
+  const datas = useDateFilter(periodo)
 
   // Abrir modal com preview de pontos
   const openModal = async (referral, type) => {
@@ -163,11 +168,19 @@ export function AdminReferrals() {
   }, [loadReferrals])
 
   // Filtrar por status (jaRevertidas = items que foram revertidos alguma vez)
-  const filteredReferrals = filter === 'all'
-    ? referrals
-    : filter === 'jaRevertidas'
-      ? referrals.filter(r => r.revertida_anteriormente)
-      : referrals.filter(r => r.status === filter)
+  const filteredReferrals = useMemo(() => {
+    let result = filter === 'all'
+      ? referrals
+      : filter === 'jaRevertidas'
+        ? referrals.filter(r => r.revertida_anteriormente)
+        : referrals.filter(r => r.status === filter)
+
+    // Filtrar por período
+    if (periodo !== 'tudo') {
+      result = filterByDate(result, 'created_at', datas)
+    }
+    return result
+  }, [referrals, filter, periodo, datas])
 
   // Aprovar indicação
   const handleApprove = async () => {
@@ -295,6 +308,12 @@ export function AdminReferrals() {
               {f.label}
             </button>
           ))}
+        </div>
+
+        {/* Filtro de Período */}
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-graphite/50 font-heading">Filtrar por período:</span>
+          <DateFilter periodo={periodo} setPeriodo={setPeriodo} />
         </div>
 
         {/* Tabela */}

@@ -2,9 +2,10 @@
 // ADMIN EMISSÕES - Aprovar/Recusar/Reabrir/Reverter Viagens
 // ============================================
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AdminLayout, AdminPageHeader, AdminButton } from '@/components/admin/AdminLayout'
+import { DateFilter, useDateFilter, filterByDate } from '@/components/admin/DateFilter'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   fetchEmissoesPendentes,
@@ -1780,6 +1781,16 @@ export function AdminEmissoes() {
   const [reversalLoading, setReversalLoading] = useState(false)
   const [aprovarModal, setAprovarModal] = useState(null) // emissão para aprovar com viagem
   const [completarViagemModal, setCompletarViagemModal] = useState(null) // emissão para completar viagem
+  const [periodo, setPeriodo] = useState('tudo') // Filtro de período
+
+  // Datas do filtro
+  const datas = useDateFilter(periodo)
+
+  // Emissões filtradas por período
+  const emissoesFiltradas = useMemo(() => {
+    if (periodo === 'tudo') return emissoes
+    return filterByDate(emissoes, 'created_at', datas)
+  }, [emissoes, periodo, datas])
 
   // Carregar emissões
   const loadEmissoes = async () => {
@@ -2011,6 +2022,12 @@ export function AdminEmissoes() {
           ))}
         </div>
 
+        {/* Filtro de Período */}
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-graphite/50 font-heading">Filtrar por período:</span>
+          <DateFilter periodo={periodo} setPeriodo={setPeriodo} />
+        </div>
+
         {/* Lista de Emissões */}
         <div className="space-y-3">
           {loading ? (
@@ -2022,7 +2039,7 @@ export function AdminEmissoes() {
               />
               <p className="text-sm text-graphite/70 font-heading">Carregando...</p>
             </div>
-          ) : emissoes.length === 0 ? (
+          ) : emissoesFiltradas.length === 0 ? (
             <div className="p-8 text-center rounded-2xl border border-dusty-rose/20 bg-white shadow-sm">
               <p className="text-lg mb-2">
                 {tab === 'pendentes' ? '✨' : '📋'}
@@ -2030,11 +2047,11 @@ export function AdminEmissoes() {
               <p className="text-sm text-graphite/70 font-heading">
                 {tab === 'pendentes'
                   ? 'Nenhuma emissão pendente'
-                  : 'Nenhuma emissão encontrada'}
+                  : periodo !== 'tudo' ? 'Nenhuma emissão no período' : 'Nenhuma emissão encontrada'}
               </p>
             </div>
           ) : (
-            emissoes.map((emissao, index) => {
+            emissoesFiltradas.map((emissao, index) => {
               const status = formatStatus(emissao.status)
               const isPending = emissao.status === 'pendente'
 
