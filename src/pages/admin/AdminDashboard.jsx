@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { AdminLayout, AdminPageHeader, AdminCard, AdminButton } from '@/components/admin/AdminLayout'
+import { DateFilter, useDateFilter } from '@/components/admin/DateFilter'
 import { fetchAdminStats, fetchAllUsers, fetchAllTransactions, fetchBalanceDiscrepancies, fetchCheckinsProximos, marcarCheckinFeito, fetchAdminMetrics, fetchPendencias, fetchIAFalhas24h } from '@/services/adminService'
 import { useAuth } from '@/contexts/AuthContext'
 import { format } from '@/services/copy'
@@ -65,6 +66,21 @@ export function AdminDashboard() {
   const [pendencias, setPendencias] = useState(null)
   const [iaFalhas, setIaFalhas] = useState({ count: 0, ultimoErro: null })
   const [loading, setLoading] = useState(true)
+  const [periodo, setPeriodo] = useState('mes') // Filtro de período
+
+  // Datas do filtro
+  const datas = useDateFilter(periodo)
+
+  // Carregar métricas quando período mudar
+  useEffect(() => {
+    async function loadMetrics() {
+      const metricsResult = await fetchAdminMetrics(datas.inicio, datas.fim)
+      if (metricsResult.success) {
+        setAdminMetrics(metricsResult.metrics)
+      }
+    }
+    loadMetrics()
+  }, [datas])
 
   useEffect(() => {
     async function loadData() {
@@ -256,7 +272,7 @@ export function AdminDashboard() {
         )}
 
         {/* ════════════════════════════════════════════════════════════
-            4 NÚMEROS DO MÊS
+            4 NÚMEROS DO PERÍODO
             ════════════════════════════════════════════════════════════ */}
         {adminMetrics && (
           <motion.div
@@ -265,16 +281,19 @@ export function AdminDashboard() {
             transition={{ delay: 0.1 }}
           >
             <AdminCard>
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h2 className="text-sm font-heading font-semibold text-[#1f1f1f]">
-                  Este mês
+                  Números do período
                 </h2>
-                <Link
-                  to="/admin/metricas"
-                  className="text-xs text-[#32113f] hover:text-[#5c005a] transition-colors font-heading"
-                >
-                  Ver métricas completas →
-                </Link>
+                <div className="flex items-center gap-4">
+                  <DateFilter periodo={periodo} setPeriodo={setPeriodo} />
+                  <Link
+                    to="/admin/metricas"
+                    className="text-xs text-[#32113f] hover:text-[#5c005a] transition-colors font-heading whitespace-nowrap"
+                  >
+                    Ver completas →
+                  </Link>
+                </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <MonthStatCard
@@ -290,7 +309,7 @@ export function AdminDashboard() {
                   color="amber"
                 />
                 <MonthStatCard
-                  label="Receita assinaturas"
+                  label="Receita"
                   value={`R$ ${(adminMetrics.receitaAssinaturasMes || 0).toLocaleString('pt-BR')}`}
                   icon="💰"
                   color="green"

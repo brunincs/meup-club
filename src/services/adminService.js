@@ -480,11 +480,12 @@ export async function fetchAdminStats() {
  * - Pontos emitidos vs resgatados no mês
  * Usa metricas_clube() como fonte principal quando disponível
  */
-export async function fetchAdminMetrics() {
+export async function fetchAdminMetrics(inicioParam = null, fimParam = null) {
   try {
-    // Início do mês atual
+    // Se não passar período, usa mês atual
     const hoje = new Date()
-    const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString()
+    const inicioMes = inicioParam || new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString()
+    const fimMes = fimParam || new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 23, 59, 59).toISOString()
 
     // Tenta usar metricas_clube() como fonte única
     const metricasResult = await getMetricasClubeAdmin()
@@ -515,18 +516,20 @@ export async function fetchAdminMetrics() {
       freeCount = totalClientes - primeCount
     }
 
-    // 3. Novos clientes no mês
+    // 3. Novos clientes no período
     const { count: novosNoMes } = await supabase
       .from('profiles')
       .select('*', { count: 'exact', head: true })
       .neq('role', 'admin')
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
 
-    // 4. Conversões Free→Prime no mês (assinaturas criadas no mês)
+    // 4. Conversões Free→Prime no período (assinaturas criadas)
     const { count: conversoesNoMes } = await supabase
       .from('subscriptions')
       .select('*', { count: 'exact', head: true })
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
       .eq('status', 'active')
 
     // % conversão = conversões no mês / (Free no início do mês + conversões) * 100
@@ -536,29 +539,32 @@ export async function fetchAdminMetrics() {
       ? ((conversoesNoMes || 0) / freeNoInicioMes * 100).toFixed(1)
       : 0
 
-    // 5. Pontos emitidos no mês (soma de amount > 0)
+    // 5. Pontos emitidos no período (soma de amount > 0)
     const { data: pontosEmitidos } = await supabase
       .from('point_transactions')
       .select('amount')
       .gt('amount', 0)
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
 
     const totalEmitido = pontosEmitidos?.reduce((sum, t) => sum + t.amount, 0) || 0
 
-    // 6. Pontos resgatados no mês (soma de amount < 0, em valor absoluto)
+    // 6. Pontos resgatados no período (soma de amount < 0, em valor absoluto)
     const { data: pontosResgatados } = await supabase
       .from('point_transactions')
       .select('amount')
       .lt('amount', 0)
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
 
     const totalResgatado = Math.abs(pontosResgatados?.reduce((sum, t) => sum + t.amount, 0) || 0)
 
-    // 7. Receita de assinaturas no mês
+    // 7. Receita de assinaturas no período
     const { data: assinaturasMes } = await supabase
       .from('subscriptions')
       .select('metadata')
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
       .eq('status', 'active')
 
     let receitaAssinaturasMes = 0
@@ -581,11 +587,12 @@ export async function fetchAdminMetrics() {
       }
     })
 
-    // 8. Resgates no mês
+    // 8. Resgates no período
     const { count: resgatesNoMes } = await supabase
       .from('redemptions')
       .select('*', { count: 'exact', head: true })
       .gte('created_at', inicioMes)
+      .lte('created_at', fimMes)
 
     return {
       success: true,
