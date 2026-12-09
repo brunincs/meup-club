@@ -426,7 +426,7 @@ export async function revealClientCpf(userId) {
 export async function fetchAllSubscriptions() {
   const { data, error } = await supabase
     .from('subscriptions')
-    .select('*, profiles(name, email)')
+    .select('*, profiles(name, email, is_teste)')
     .eq('status', 'active')
     .order('current_period_end', { ascending: true })
 
@@ -435,7 +435,9 @@ export async function fetchAllSubscriptions() {
     return { success: false, error: error.message, subscriptions: [] }
   }
 
-  return { success: true, subscriptions: data || [] }
+  // Contas de teste/admin (is_teste) não entram na lista de assinantes
+  const reais = (data || []).filter((s) => !s.profiles?.is_teste)
+  return { success: true, subscriptions: reais }
 }
 
 // ============================================
@@ -503,12 +505,14 @@ export async function fetchAdminMetrics(inicioParam = null, fimParam = null) {
         .from('profiles')
         .select('*', { count: 'exact', head: true })
         .neq('role', 'admin')
+        .eq('is_teste', false)
       totalClientes = tc || 0
 
       // 2. Clientes Prime (assinaturas ativas)
       const { data: assinaturasPrime } = await supabase
         .from('subscriptions')
-        .select('user_id')
+        .select('user_id, profiles!inner(is_teste)')
+        .eq('profiles.is_teste', false)
         .eq('status', 'active')
 
       const primeUserIds = new Set(assinaturasPrime?.map(s => s.user_id) || [])
@@ -521,13 +525,15 @@ export async function fetchAdminMetrics(inicioParam = null, fimParam = null) {
       .from('profiles')
       .select('*', { count: 'exact', head: true })
       .neq('role', 'admin')
+      .eq('is_teste', false)
       .gte('created_at', inicioMes)
       .lte('created_at', fimMes)
 
     // 4. Conversões Free→Prime no período (assinaturas criadas)
     const { count: conversoesNoMes } = await supabase
       .from('subscriptions')
-      .select('*', { count: 'exact', head: true })
+      .select('*, profiles!inner(is_teste)', { count: 'exact', head: true })
+      .eq('profiles.is_teste', false)
       .gte('created_at', inicioMes)
       .lte('created_at', fimMes)
       .eq('status', 'active')
@@ -562,7 +568,8 @@ export async function fetchAdminMetrics(inicioParam = null, fimParam = null) {
     // 7. Receita de assinaturas no período
     const { data: assinaturasMes } = await supabase
       .from('subscriptions')
-      .select('metadata')
+      .select('metadata, profiles!inner(is_teste)')
+      .eq('profiles.is_teste', false)
       .gte('created_at', inicioMes)
       .lte('created_at', fimMes)
       .eq('status', 'active')
@@ -626,7 +633,8 @@ export async function fetchFundadoresMetrics() {
     // Buscar fundadores da tabela fundadores (fonte real)
     const { data: fundadoresData } = await supabase
       .from('fundadores')
-      .select('id, vaga_numero, selo_ativado, created_at')
+      .select('id, vaga_numero, selo_ativado, created_at, profiles!inner(is_teste)')
+      .eq('profiles.is_teste', false)
       .eq('selo_ativado', true)
 
     const totalVendidas = fundadoresData?.length || 0
@@ -1108,12 +1116,14 @@ export async function fetchDashboardMetricsMes() {
       .from('profiles')
       .select('*', { count: 'exact', head: true })
       .neq('role', 'admin')
+      .eq('is_teste', false)
       .gte('created_at', inicioMes)
 
     // Novos Prime no mês (assinaturas criadas no mês)
     const { count: novosPrime } = await supabase
       .from('subscriptions')
-      .select('*', { count: 'exact', head: true })
+      .select('*, profiles!inner(is_teste)', { count: 'exact', head: true })
+      .eq('profiles.is_teste', false)
       .gte('created_at', inicioMes)
       .eq('status', 'active')
 
@@ -1121,7 +1131,8 @@ export async function fetchDashboardMetricsMes() {
     // Buscar assinaturas criadas no mês e somar valores
     const { data: assinaturasMes } = await supabase
       .from('subscriptions')
-      .select('metadata')
+      .select('metadata, profiles!inner(is_teste)')
+      .eq('profiles.is_teste', false)
       .gte('created_at', inicioMes)
       .eq('status', 'active')
 

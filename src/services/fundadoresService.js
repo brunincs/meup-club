@@ -166,6 +166,7 @@ export async function adminGetFundadores() {
         )
       `)
       .eq('is_fundador', true)
+      .eq('is_teste', false)
       .not('fundador_numero', 'is', null)
       .order('fundador_numero', { ascending: true })
 
@@ -204,6 +205,7 @@ export async function adminGetFundadoresStats() {
       .from('profiles')
       .select('id, fundador_numero, prime_via_convite, created_at')
       .eq('is_fundador', true)
+      .eq('is_teste', false)
       .not('fundador_numero', 'is', null)
 
     if (error) throw error
