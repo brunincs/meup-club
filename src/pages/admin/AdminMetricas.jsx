@@ -46,6 +46,7 @@ export function AdminMetricas() {
   const [pontos, setPontos] = useState({ loading: true, error: null, data: null })
   const [engajamento, setEngajamento] = useState({ loading: true, error: null, data: null })
   const [receita, setReceita] = useState({ loading: true, error: null, data: null })
+  const [pontosReceita, setPontosReceita] = useState({ loading: true, error: null, data: null })
 
   // Calcular datas baseado no período
   const datas = useMemo(() => {
@@ -77,6 +78,7 @@ export function AdminMetricas() {
   // Carregar todas as métricas
   useEffect(() => {
     loadVisaoGeral()
+    loadPontosReceita()
   }, [])
 
   useEffect(() => {
@@ -139,6 +141,18 @@ export function AdminMetricas() {
       setVslFunil({ loading: false, error: null, data })
     } catch (err) {
       setVslFunil({ loading: false, error: err.message, data: null })
+    }
+  }
+
+  // Acumulado desde o início (não depende do filtro de período)
+  const loadPontosReceita = async () => {
+    try {
+      const { data, error } = await supabase.rpc('metricas_pontos_vs_receita')
+      if (error) throw error
+      if (data?.success === false) throw new Error(data.error || 'Erro ao carregar')
+      setPontosReceita({ loading: false, error: null, data })
+    } catch (err) {
+      setPontosReceita({ loading: false, error: err.message, data: null })
     }
   }
 
@@ -398,6 +412,45 @@ export function AdminMetricas() {
                   </div>
                 </div>
               </div>
+            )}
+          </SectionContent>
+        </Section>
+
+        {/* PONTOS x RECEITA PRIME (acumulado) */}
+        <Section title="Pontos × Receita Prime" icon="⚖️">
+          <SectionContent state={pontosReceita}>
+            {pontosReceita.data && (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                  <MetricCard
+                    label="Pontos distribuídos"
+                    value={(pontosReceita.data.pontos_distribuidos || 0).toLocaleString('pt-BR')}
+                    color="purple"
+                  />
+                  <MetricCard
+                    label="Receita Prime que entrou"
+                    value={formatCurrency(pontosReceita.data.receita_prime || 0)}
+                    color="green"
+                  />
+                  <MetricCard
+                    label="Pontos por R$ 1 recebido"
+                    value={pontosReceita.data.pontos_por_real != null
+                      ? Number(pontosReceita.data.pontos_por_real).toLocaleString('pt-BR')
+                      : '—'}
+                    color="amber"
+                  />
+                  <MetricCard
+                    label="Ainda a liberar (carência)"
+                    value={(pontosReceita.data.pontos_pendentes || 0).toLocaleString('pt-BR')}
+                    color="gray"
+                  />
+                </div>
+                <p className="text-xs text-graphite/60 font-heading">
+                  Acumulado desde o início, só clientes reais. Em circulação:{' '}
+                  {(pontosReceita.data.pontos_em_circulacao || 0).toLocaleString('pt-BR')} pontos
+                  {' '}(resgatados: {(pontosReceita.data.pontos_resgatados || 0).toLocaleString('pt-BR')}).
+                </p>
+              </>
             )}
           </SectionContent>
         </Section>
