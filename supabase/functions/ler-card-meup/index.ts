@@ -227,7 +227,36 @@ serve(async (req) => {
     }
 
     // 5. Converter PDF para base64
-    const pdfBase64 = btoa(String.fromCharCode(...pdfBytes))
+    // Converte em blocos: o spread em arquivo grande estoura a pilha ("Maximum call stack size exceeded")
+    let binario = ''
+    const BLOCO = 0x8000
+    for (let i = 0; i < pdfBytes.length; i += BLOCO) {
+      binario += String.fromCharCode.apply(null, Array.from(pdfBytes.subarray(i, i + BLOCO)))
+    }
+    const pdfBase64 = btoa(binario)
+    // Card pode ser PDF ou imagem (Free costuma enviar print/foto)
+    const b = pdfBytes
+    const midiaTipo =
+      b[0] === 0x25 && b[1] === 0x50 ? 'application/pdf'
+      : b[0] === 0x89 && b[1] === 0x50 ? 'image/png'
+      : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
+      : b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 ? 'image/webp'
+      : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif'
+      : 'application/pdf'
+
+    // A API recusa imagem acima de 5 MB (medido no base64)
+    if (midiaTipo !== 'application/pdf' && pdfBase64.length > 5 * 1024 * 1024) {
+      const erro = 'Imagem muito grande, preencha manualmente'
+      await supabase
+        .from('emissoes')
+        .update({ card_lido: false, card_erro: erro })
+        .eq('id', emissao_id)
+      // status 200: com non-2xx o supabase.functions.invoke descarta a mensagem
+      return new Response(
+        JSON.stringify({ success: false, error: erro }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+      )
+    }
 
     // 6. Chamar API da Anthropic
     const envModel = Deno.env.get('CARD_MODEL')
@@ -258,14 +287,9 @@ serve(async (req) => {
               {
                 role: 'user',
                 content: [
-                  {
-                    type: 'document',
-                    source: {
-                      type: 'base64',
-                      media_type: 'application/pdf',
-                      data: pdfBase64
-                    }
-                  },
+                  (midiaTipo === 'application/pdf'
+                    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } }
+                    : { type: 'image', source: { type: 'base64', media_type: midiaTipo, data: pdfBase64 } }),
                   {
                     type: 'text',
                     text: EXTRACTION_PROMPT
